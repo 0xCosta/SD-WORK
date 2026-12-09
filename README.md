@@ -115,7 +115,7 @@ Ficheiro ZIP no Moodle (`8240696-8240748.zip`) contendo:
 
 ---
 
-## Anexo A — Resumo do Protocolo Base (TCP, porto `5050`)
+## Anexo A - Resumo do Protocolo Base (TCP, porto `5050`)
 
 - **Formato:** UTF-8, uma mensagem por linha terminada em `\n` (aceita `\r\n`, envia `\n`), máximo `1024` caracteres. Campos separados por 1 espaço; sem espaços no início/fim (exceção: `artigo` no final de `CRIAR`). Comandos em maiúsculas.
 - **Campos:** `utilizador` (`3..20` chars `[A-Za-z0-9_]`); `palavra-passe` (`1..64` chars sem espaços/controlo); `id`/`incremento` (`1..999999999`); `base`/`valor` (`0..999999999`); `duração` (`1..86400` s); `artigo` (`1..60` chars, sem espaços no início/fim nem caracteres de controlo).
