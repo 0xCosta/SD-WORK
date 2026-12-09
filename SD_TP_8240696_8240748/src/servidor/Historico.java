@@ -121,6 +121,13 @@ public class Historico implements AutoCloseable {
         this.out = new FileOutputStream(ficheiro.toFile(), true);
     }
 
+    /**
+     * Faz parsing de uma linha completa do historico WAL e aplica o respetivo evento ao estado.
+     *
+     * @param linha linha descodificada em UTF-8 (sem {@code \r} nem {@code \n})
+     * @param estado instancia de {@link EstadoServidor} onde aplicar o evento
+     * @return {@code true} se a linha for valida e aplicada; {@code false} se estiver mal formada
+     */
     private boolean processarLinhaHistorico(String linha, EstadoServidor estado) {
         String[] p = linha.split("\t", -1);
         if (p.length < 2 || !"END".equals(p[p.length - 1])) {
@@ -183,6 +190,13 @@ public class Historico implements AutoCloseable {
         }
     }
 
+    /**
+     * Serializa os campos separados por tabulacao com a sentinela final {@code \tEND\n},
+     * escrevendo e fazendo flush imediato no ficheiro de historico.
+     *
+     * @param campos sequencia de campos que compoem o registo WAL
+     * @throws IOException se o ficheiro nao estiver aberto ou ocorrer erro de escrita
+     */
     private synchronized void escreverRegisto(String... campos) throws IOException {
         if (out == null) {
             throw new IOException("Historico nao esta aberto para escrita");

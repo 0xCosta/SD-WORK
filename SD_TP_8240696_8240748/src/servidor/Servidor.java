@@ -31,6 +31,10 @@ public class Servidor {
     // Referencia estatica forte para evitar recolha pelo Garbage Collector do objeto remoto RMI
     private static AdminRMIImpl adminServicoRef;
 
+    /**
+     * Implementacao do objeto remoto Java RMI que delega todas as operacoes
+     * administrativas nos metodos sincronizados de {@link EstadoServidor}.
+     */
     private static final class AdminRMIImpl extends UnicastRemoteObject implements AdminRMI {
         private static final long serialVersionUID = 1L;
         private final EstadoServidor estado;
@@ -168,6 +172,17 @@ public class Servidor {
         }
     }
 
+    /**
+     * Encerra ordenadamente o {@link ServerSocket}, os sockets de clientes ativos, o temporizador,
+     * a pool de threads, o objeto remoto RMI, o difusor multicast e o ficheiro de historico.
+     *
+     * @param serverSocket socket principal do servidor
+     * @param socketsAtivos conjunto de ligacoes TCP ativas
+     * @param poolClientes pool de threads de atendimento TCP
+     * @param temporizador executor agendado de fecho automatico
+     * @param difusor difusor UDP multicast
+     * @param historico gestor de persistencia em ficheiro
+     */
     private static void encerrarRecursos(
             ServerSocket serverSocket,
             Set<Socket> socketsAtivos,
@@ -202,6 +217,12 @@ public class Servidor {
         }
     }
 
+    /**
+     * Valida se o numero de porto cumpre os requisitos tecnicos (&gt;= 1024, &lt;= 65535 e nunca 5000).
+     *
+     * @param porto numero de porto a validar
+     * @param nome etiqueta do protocolo para a mensagem de erro (ex.: {@code "TCP"}, {@code "RMI"}, {@code "UDP"})
+     */
     private static void validarPorto(int porto, String nome) {
         if (porto < 1024 || porto > 65535 || porto == 5000) {
             throw new IllegalArgumentException(
@@ -209,6 +230,9 @@ public class Servidor {
         }
     }
 
+    /**
+     * Imprime na consola a lista de opcoes de linha de comandos do servidor.
+     */
     private static void imprimirAjuda() {
         System.out.println("Uso: java -Djava.net.preferIPv4Stack=true -cp out servidor.Servidor [opcoes]");
         System.out.println("  --porto <n>        Porto TCP (omissao: 5050)");

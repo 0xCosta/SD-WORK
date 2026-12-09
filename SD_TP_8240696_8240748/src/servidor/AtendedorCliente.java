@@ -39,6 +39,10 @@ public class AtendedorCliente implements Runnable {
         this.socketsAtivos = socketsAtivos;
     }
 
+    /**
+     * Ciclo principal de leitura e resposta de pedidos TCP para um cliente ate receber {@code SAIR}
+     * ou encerramento da ligacao, limpando sempre a sessao e o socket no bloco {@code finally}.
+     */
     @Override
     public void run() {
         try (Socket s = this.socket) {
@@ -103,6 +107,15 @@ public class AtendedorCliente implements Runnable {
         }
     }
 
+    /**
+     * Valida sintaxe, sessao e regras de valor para os comandos de resposta simples
+     * ({@code REGISTAR}, {@code LOGIN}, {@code CRIAR}, {@code CONSULTAR}, {@code ESTADO}, {@code LICITAR})
+     * e delega a execucao no {@link EstadoServidor}.
+     *
+     * @param comando nome do comando em maiusculas
+     * @param linha linha completa recebida do cliente
+     * @return linha de resposta ({@code OK ...} ou {@code ERRO <CODIGO> <motivo>})
+     */
     private String processarComandoSimples(String comando, String linha) {
         switch (comando) {
             case "REGISTAR": {
@@ -202,10 +215,25 @@ public class AtendedorCliente implements Runnable {
         }
     }
 
+    /**
+     * Escreve uma linha terminada em {@code '\n'} codificada em UTF-8 no stream de saida TCP.
+     *
+     * @param out stream de saida do socket
+     * @param texto conteudo da linha a enviar
+     * @throws IOException em caso de erro de escrita no socket
+     */
     private static void enviarLinha(OutputStream out, String texto) throws IOException {
         out.write((texto + "\n").getBytes(StandardCharsets.UTF_8));
     }
 
+    /**
+     * Le uma linha terminada por {@code '\n'} (aceitando {@code "\r\n"}) com protecao contra linhas
+     * superiores a 1024 caracteres sem consumir memoria ilimitada.
+     *
+     * @param in stream de entrada do socket
+     * @return objeto {@link LinhaLida} ou {@code null} em caso de EOF
+     * @throws IOException em caso de erro de leitura no socket
+     */
     private static LinhaLida lerLinha(InputStream in) throws IOException {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream(128);
         boolean excedeuLimiteBytes = false;
@@ -248,10 +276,22 @@ public class AtendedorCliente implements Runnable {
         return new LinhaLida(texto, false);
     }
 
+    /**
+     * Verifica se o nome de utilizador cumpre as regras do Anexo A (3 a 20 caracteres alfanumericos ou {@code '_'}).
+     *
+     * @param u nome de utilizador a validar
+     * @return {@code true} se for valido
+     */
     private static boolean utilizadorValido(String u) {
         return u.matches("[A-Za-z0-9_]{3,20}");
     }
 
+    /**
+     * Verifica se a palavra-passe cumpre as regras do Anexo A (1 a 64 caracteres, sem espacos nem controlo).
+     *
+     * @param pw palavra-passe a validar
+     * @return {@code true} se for valida
+     */
     private static boolean passwordValida(String pw) {
         if (pw.isEmpty() || pw.length() > 64) {
             return false;
@@ -265,6 +305,12 @@ public class AtendedorCliente implements Runnable {
         return true;
     }
 
+    /**
+     * Verifica se a descricao do artigo cumpre o Anexo A (1 a 60 caracteres, sem espacos no inicio/fim nem controlo).
+     *
+     * @param art texto do artigo a validar
+     * @return {@code true} se for valido
+     */
     private static boolean artigoValido(String art) {
         if (art.isEmpty() || art.length() > 60) {
             return false;
@@ -280,6 +326,14 @@ public class AtendedorCliente implements Runnable {
         return true;
     }
 
+    /**
+     * Converte uma string decimal sem sinal (1 a 9 digitos) para inteiro dentro do intervalo {@code [min, max]}.
+     *
+     * @param s representacao textual do numero
+     * @param min limite inferior inclusivo
+     * @param max limite superior inclusivo
+     * @return inteiro validado ou {@code null} se invalido ou fora do intervalo
+     */
     private static Integer parseInteiro(String s, int min, int max) {
         if (!s.matches("[0-9]{1,9}")) {
             return null;

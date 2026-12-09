@@ -68,6 +68,12 @@ public class EstadoServidor {
 
     // --- Metodos de reconstrucao do historico no arranque ---
 
+    /**
+     * Repoe um registo de utilizador lido do historico no arranque.
+     *
+     * @param user nome do utilizador
+     * @param hashSha256 resumo SHA-256 hexadecimal de 64 caracteres
+     */
     synchronized void aplicarRegistoHistorico(String user, String hashSha256) {
         if (user == null || user.isEmpty() || hashSha256 == null || hashSha256.length() != 64) {
             throw new IllegalArgumentException("Registo USER invalido no historico");
@@ -75,6 +81,16 @@ public class EstadoServidor {
         utilizadores.put(user, hashSha256);
     }
 
+    /**
+     * Repoe um leilao criado lido do historico no arranque, atualizando {@code proximoId}.
+     *
+     * @param id identificador do leilao
+     * @param criador utilizador criador
+     * @param base preco base
+     * @param incremento incremento minimo
+     * @param horaFechoMillis hora de fecho em milissegundos
+     * @param artigo descricao do artigo
+     */
     synchronized void aplicarCriacaoHistorico(int id, String criador, int base, int incremento, long horaFechoMillis, String artigo) {
         if (id <= 0 || base < 0 || incremento <= 0 || artigo.isEmpty()) {
             throw new IllegalArgumentException("Registo CRIAR invalido no historico");
@@ -86,6 +102,16 @@ public class EstadoServidor {
         }
     }
 
+    /**
+     * Repoe uma licitacao aceite lida do historico no arranque, incluindo eventual adiamento anti-sniping.
+     *
+     * @param id identificador do leilao
+     * @param licitador utilizador autor da licitacao
+     * @param valor valor da licitacao
+     * @param numOrdem numero de ordem da licitacao no leilao
+     * @param novaHoraFechoMillis hora de fecho apos a licitacao
+     * @param seqAviso numero de sequencia do aviso multicast
+     */
     synchronized void aplicarLicitacaoHistorico(int id, String licitador, int valor, int numOrdem, long novaHoraFechoMillis, int seqAviso) {
         Leilao l = leiloes.get(id);
         if (l == null) {
@@ -98,6 +124,13 @@ public class EstadoServidor {
         l.sequenciaAviso = seqAviso;
     }
 
+    /**
+     * Repoe o fecho de um leilao lido do historico no arranque.
+     *
+     * @param id identificador do leilao
+     * @param vencedor nome do vencedor ou {@code "-"}
+     * @param seqAviso numero de sequencia do aviso de fecho
+     */
     synchronized void aplicarFechoHistorico(int id, String vencedor, int seqAviso) {
         Leilao l = leiloes.get(id);
         if (l == null) {
@@ -108,6 +141,12 @@ public class EstadoServidor {
         l.sequenciaAviso = seqAviso;
     }
 
+    /**
+     * Repoe o cancelamento administrativo de um leilao lido do historico no arranque.
+     *
+     * @param id identificador do leilao cancelado
+     * @param seqAviso numero de sequencia do aviso de cancelamento
+     */
     synchronized void aplicarCancelamentoHistorico(int id, int seqAviso) {
         Leilao l = leiloes.get(id);
         if (l == null) {
@@ -322,6 +361,12 @@ public class EstadoServidor {
         return fecharTodosExpirados(System.currentTimeMillis());
     }
 
+    /**
+     * Percorre todos os leiloes e fecha os que atingiram ou ultrapassaram a hora de fecho.
+     *
+     * @param agora instante atual do relogio do servidor em milissegundos
+     * @return numero de leiloes fechados
+     */
     private int fecharTodosExpirados(long agora) {
         int fechados = 0;
         for (Leilao l : leiloes.values()) {
@@ -332,6 +377,14 @@ public class EstadoServidor {
         return fechados;
     }
 
+    /**
+     * Fecha um leilao individual se estiver aberto e a sua hora de fecho ja tiver sido atingida,
+     * gravando o evento no historico e emitindo o aviso multicast {@code tipo=FECHO}.
+     *
+     * @param l leilao a verificar
+     * @param agora instante atual do relogio do servidor em milissegundos
+     * @return {@code true} se o leilao foi fechado nesta chamada; {@code false} caso contrario
+     */
     private boolean fecharSeExpirado(Leilao l, long agora) {
         if (l.fechado || agora < l.horaFechoMillis) {
             return false;

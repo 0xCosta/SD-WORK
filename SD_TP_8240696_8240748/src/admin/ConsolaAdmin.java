@@ -80,6 +80,14 @@ public class ConsolaAdmin {
         }
     }
 
+    /**
+     * Despacha e executa um comando administrativo (LISTAR, UTILIZADORES ou CANCELAR) no servidor RMI.
+     *
+     * @param admin referencia remota do servico {@link AdminRMI}
+     * @param cmd nome do comando em maiusculas
+     * @param arg argumento opcional do comando (identificador do leilao em CANCELAR)
+     * @throws Exception em caso de erro RMI ou formato numerico invalido
+     */
     private static void executarComando(AdminRMI admin, String cmd, String arg) throws Exception {
         switch (cmd) {
             case "LISTAR": {
@@ -121,11 +129,20 @@ public class ConsolaAdmin {
         }
     }
 
+    /**
+     * Verifica se uma string corresponde a um dos comandos administrativos suportados.
+     *
+     * @param s texto a verificar
+     * @return {@code true} se for {@code LISTAR}, {@code UTILIZADORES} ou {@code CANCELAR}
+     */
     private static boolean ehComando(String s) {
         String u = s.toUpperCase();
         return "LISTAR".equals(u) || "UTILIZADORES".equals(u) || "CANCELAR".equals(u);
     }
 
+    /**
+     * Imprime na consola a sintaxe de utilizacao da ConsolaAdmin.
+     */
     private static void imprimirAjuda() {
         System.out.println("Uso: java -cp out admin.ConsolaAdmin [host] [portoRMI] [LISTAR | UTILIZADORES | CANCELAR <id>]");
         System.out.println("Por omissao: host=localhost, portoRMI=5051.");

@@ -97,6 +97,11 @@ public class DifusorMulticast implements AutoCloseable {
         enviar(msg);
     }
 
+    /**
+     * Codifica a mensagem em UTF-8 e envia-a como datagrama UDP para o grupo multicast.
+     *
+     * @param mensagem texto completo do aviso a difundir
+     */
     private synchronized void enviar(String mensagem) {
         byte[] dados = mensagem.getBytes(StandardCharsets.UTF_8);
         DatagramPacket pacote = new DatagramPacket(dados, dados.length, grupo, porto);

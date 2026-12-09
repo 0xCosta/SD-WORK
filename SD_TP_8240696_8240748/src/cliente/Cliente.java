@@ -210,6 +210,15 @@ public class Cliente {
         }
     }
 
+    /**
+     * Inicia o acompanhamento em tempo real de um leilao, consultando o seu estado atual
+     * e numero de sequencia inicial por TCP ({@code ESTADO <id>}).
+     *
+     * @param host endereco do servidor
+     * @param porto porto TCP do servidor
+     * @param id identificador do leilao a acompanhar
+     * @param permitirInexistente se {@code true}, regista acompanhamento a partir de {@code seq=0} mesmo se ainda nao existir
+     */
     private static void iniciarAcompanhamento(String host, int porto, int id, boolean permitirInexistente) {
         String estadoResp = consultarEstadoTcp(host, porto, id);
         if (estadoResp == null) {
@@ -239,6 +248,16 @@ public class Cliente {
         System.out.println("[ACOMPANHAR #" + id + "] Estado atual (" + estadoResp + ")");
     }
 
+    /**
+     * Ciclo executado na thread {@code MulticastListener} para receber datagramas UDP,
+     * aplicar simulacao de perdas ({@code --descartar}), ignorar duplicados ({@code seq <= ultimo})
+     * e recuperar estado por TCP quando deteta falhas na sequencia ({@code seq > ultimo + 1}).
+     *
+     * @param mcastSocket socket multicast subscrito ao grupo do servidor
+     * @param host endereco do servidor para recuperacao TCP
+     * @param porto porto TCP do servidor
+     * @param ativo flag atomica que controla a execucao da thread ouvinte
+     */
     private static void escutarMulticast(MulticastSocket mcastSocket, String host, int porto, AtomicBoolean ativo) {
         byte[] buf = new byte[2048];
         while (ativo.get() && !mcastSocket.isClosed()) {
@@ -314,6 +333,14 @@ public class Cliente {
         }
     }
 
+    /**
+     * Formata e imprime na consola um aviso multicast recebido em tempo real
+     * ({@code LICITACAO}, {@code FECHO} ou {@code CANCELADO}).
+     *
+     * @param id identificador do leilao
+     * @param seq numero de sequencia do aviso
+     * @param c mapa de campos chave=valor extraidos do datagrama
+     */
     private static void imprimirAvisoTempoReal(int id, int seq, Map<String, String> c) {
         String tipo = c.getOrDefault("tipo", "?");
         switch (tipo) {
@@ -337,6 +364,14 @@ public class Cliente {
         }
     }
 
+    /**
+     * Abre uma ligacao TCP curta ao servidor para invocar {@code ESTADO <id>} e encerrar com {@code SAIR}.
+     *
+     * @param host endereco do servidor
+     * @param porto porto TCP do servidor
+     * @param id identificador do leilao
+     * @return linha de resposta do servidor ou {@code null} em caso de erro de ligacao
+     */
     private static String consultarEstadoTcp(String host, int porto, int id) {
         try (Socket s = new Socket(host, porto);
              BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
@@ -351,17 +386,30 @@ public class Cliente {
         }
     }
 
+    /**
+     * Envia uma linha de comando terminada em {@code '\n'} em UTF-8 para o servidor TCP.
+     *
+     * @param out stream de saida do socket TCP
+     * @param linha comando a enviar
+     * @throws IOException em caso de erro de escrita no socket
+     */
     private static void enviarTcp(OutputStream out, String linha) throws IOException {
         out.write((linha + "\n").getBytes(StandardCharsets.UTF_8));
         out.flush();
     }
 
+    /**
+     * Imprime na consola o resumo dos comandos de protocolo TCP e dos comandos locais do cliente.
+     */
     private static void imprimirComandos() {
         System.out.println("Comandos protocolo: REGISTAR <u> <pw> | LOGIN <u> <pw> | CRIAR <base> <inc> <dur> <artigo>");
         System.out.println("                    LISTAR | CONSULTAR <id> | ESTADO <id> | LICITAR <id> <valor> | SAIR");
         System.out.println("Comandos locais   : ACOMPANHAR <id> | PARAR <id> | DESCARTAR <N> | AJUDA");
     }
 
+    /**
+     * Imprime na consola a ajuda das opcoes de linha de comandos do cliente.
+     */
     private static void imprimirAjudaCli() {
         System.out.println("Uso: java -Djava.net.preferIPv4Stack=true -cp out cliente.Cliente [opcoes]");
         System.out.println("  --host <host>      Host do servidor (omissao: localhost)");

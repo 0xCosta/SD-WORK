@@ -104,6 +104,12 @@ public class DemoCenarios {
         }
     }
 
+    /**
+     * Demonstra a detecao de perda de aviso UDP multicast (descartando 1 em cada 2) e a recuperacao por TCP (I2).
+     *
+     * @param suf sufixo unico para evitar colisoes de nomes de utilizadores e artigos
+     * @throws Exception em caso de erro de rede ou protocolo
+     */
     private static void cenarioAvisoPerdido(String suf) throws Exception {
         System.out.println("=== Cenario: Aviso Multicast Perdido e Recuperacao por TCP (I2) ===");
         String dono = "dono_" + suf;
@@ -180,6 +186,12 @@ public class DemoCenarios {
         }
     }
 
+    /**
+     * Demonstra o fecho automatico de um leilao de 3 segundos pelo relogio do servidor com aviso multicast (I3).
+     *
+     * @param suf sufixo unico para esta execucao
+     * @throws Exception em caso de erro de rede ou protocolo
+     */
     private static void cenarioFechoAutomatico(String suf) throws Exception {
         System.out.println("=== Cenario: Fecho Automatico pelo Relogio do Servidor (I3) ===");
         String dono = "dono_" + suf;
@@ -214,6 +226,13 @@ public class DemoCenarios {
         }
     }
 
+    /**
+     * Demonstra o cancelamento administrativo via Java RMI, a difusao multicast {@code CANCELADO}
+     * e a rejeicao de licitacoes posteriores com {@code ERRO FECHADO} (C1).
+     *
+     * @param suf sufixo unico para esta execucao
+     * @throws Exception em caso de erro de rede, RMI ou protocolo
+     */
     private static void cenarioCancelamentoRmi(String suf) throws Exception {
         System.out.println("=== Cenario: Cancelamento via Consola Java RMI (C1) ===");
         String dono = "dono_" + suf;
@@ -255,6 +274,13 @@ public class DemoCenarios {
         }
     }
 
+    /**
+     * Demonstra o mecanismo anti-sniping ao licitar nos ultimos segundos de um leilao,
+     * verificando o adiamento do fecho tanto no aviso multicast como em {@code CONSULTAR} (C2).
+     *
+     * @param suf sufixo unico para esta execucao
+     * @throws Exception em caso de erro de rede ou protocolo
+     */
     private static void cenarioAntiSniping(String suf) throws Exception {
         System.out.println("=== Cenario: Anti-sniping (C2) ===");
         String dono = "dono_" + suf;
@@ -291,6 +317,13 @@ public class DemoCenarios {
         }
     }
 
+    /**
+     * Cria utilizadores, um leilao e licitacoes de referencia para validar a persistencia
+     * apos paragem e reinicio do servidor (B7).
+     *
+     * @param suf sufixo unico para esta execucao
+     * @throws Exception em caso de erro de rede ou protocolo
+     */
     private static void cenarioPrepararReinicio(String suf) throws Exception {
         System.out.println("=== Cenario: Preparar Estado para Teste de Reinicio (B7) ===");
         String dono = "dono_" + suf;
@@ -309,6 +342,13 @@ public class DemoCenarios {
         }
     }
 
+    /**
+     * Executa um teste de stress com 20 threads concorrentes a licitar no mesmo leilao,
+     * verificando ausencia total de perdas ou sobreposicoes (B5 / G1).
+     *
+     * @param suf sufixo unico para esta execucao
+     * @throws Exception em caso de erro de rede ou falha de concorrencia
+     */
     private static void cenarioConcorrencia(String suf) throws Exception {
         System.out.println("=== Cenario: Stress Test de Concorrencia (B5 / G1) ===");
         String dono = "dono_" + suf;
@@ -371,6 +411,12 @@ public class DemoCenarios {
         System.out.println("PASSA: 0 perdas, 0 sobreposicoes!");
     }
 
+    /**
+     * Regista um novo utilizador no servidor com palavra-passe de teste.
+     *
+     * @param u nome de utilizador a registar
+     * @throws IOException se o comando {@code REGISTAR} falhar
+     */
     private static void registar(String u) throws IOException {
         String r = pedirSimples("REGISTAR " + u + " segredo1");
         if (!"OK".equals(r)) {
@@ -378,6 +424,17 @@ public class DemoCenarios {
         }
     }
 
+    /**
+     * Cria um leilao atraves de uma ligacao autenticada e devolve o respetivo identificador.
+     *
+     * @param l ligacao TCP autenticada do criador
+     * @param base preco base
+     * @param inc incremento minimo
+     * @param dur duracao em segundos
+     * @param art descricao do artigo
+     * @return identificador unico atribuido pelo servidor
+     * @throws IOException se o comando {@code CRIAR} falhar
+     */
     private static int criarLeilao(Ligacao l, int base, int inc, int dur, String art) throws IOException {
         String r = l.pedir("CRIAR " + base + " " + inc + " " + dur + " " + art);
         if (!r.startsWith("OK id=")) {
@@ -386,6 +443,13 @@ public class DemoCenarios {
         return Integer.parseInt(r.substring(6));
     }
 
+    /**
+     * Abre uma ligacao TCP temporaria, envia um comando unico, le a resposta e encerra com {@code SAIR}.
+     *
+     * @param cmd comando a enviar ao servidor
+     * @return primeira linha de resposta devolvida pelo servidor
+     * @throws IOException em caso de erro de comunicacao TCP
+     */
     private static String pedirSimples(String cmd) throws IOException {
         try (Socket s = new Socket(host, portoTcp);
              BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
@@ -400,6 +464,9 @@ public class DemoCenarios {
         }
     }
 
+    /**
+     * Encapsula uma ligacao TCP persistente e autenticada utilizada pelos cenarios de demonstracao.
+     */
     private static final class Ligacao implements AutoCloseable {
         final Socket s;
         final BufferedReader in;
@@ -432,6 +499,9 @@ public class DemoCenarios {
         }
     }
 
+    /**
+     * Imprime na consola a lista de cenarios e opcoes suportadas por {@link DemoCenarios}.
+     */
     private static void imprimirUso() {
         System.out.println("Uso: java -Djava.net.preferIPv4Stack=true -cp out demo.DemoCenarios <cenario> [opcoes]");
         System.out.println("Cenarios: aviso-perdido | fecho | cancelamento | anti-sniping | reinicio-prep | concorrencia");
