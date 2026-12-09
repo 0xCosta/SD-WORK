@@ -1,16 +1,12 @@
-# LEI/LSIRC · Sistemas Distribuídos — Trabalho Prático (2026/2027)
+# Sistemas Distribuídos - Trabalho Prático (2026/2027)
 
 ## Leilões em Tempo Real
 
 | Campo | Informação |
 | :--- | :--- |
-| **Unidade curricular** | Sistemas Distribuídos (LEI + LSIRC), 2026/2027 |
-| **Docente** | Ricardo Costa — `rcosta@estg.ipp.pt` |
+| **Unidade curricular** | Sistemas Distribuídos, 2026/2027 |
+| **Docente** | Ricardo Costa - `rcosta@estg.ipp.pt` |
 | **Grupo** | Diogo Costa (`8240696`) e José Costa (`8240748`) |
-| **Nível declarado** | **Nível Completo** (`B1–B7`, `I1–I4`, `C1–C2`) |
-| **Início** | Semana de 09/11/2026 |
-| **Entrega** | 11/12/2026, no Moodle (`8240696-8240748.zip`) |
-| **Defesas** | 14 a 18/12/2026 |
 
 > **Instruções de compilação, arranque e cenários de demonstração:** consultar [`tp/README.md`](tp/README.md).
 
@@ -21,6 +17,7 @@
 Construir um **sistema distribuído de leilões em tempo real**. Um servidor guarda os leilões; vários clientes de consola, em processos diferentes, registam-se, criam leilões, licitam e acompanham o que se passa. Cada licitação aceite é difundida a quem acompanha o leilão e, no fecho, o vencedor é anunciado a todos.
 
 O sistema trata cinco problemas fundamentais de sistemas distribuídos, verificáveis em execução:
+
 - **Concorrência:** clientes a alterar o mesmo leilão ao mesmo tempo;
 - **Protocolo:** mensagens e sequências acordadas entre processos;
 - **Difusão:** um aviso, muitos destinatários, tolerância a avisos perdidos;
@@ -28,6 +25,7 @@ O sistema trata cinco problemas fundamentais de sistemas distribuídos, verific�
 - **Falhas:** recuperação após reinício ou queda do servidor.
 
 Exemplo de troca (protocolo base do Anexo A):
+
 ```text
 ana> LOGIN ana segredo1
 srv> OK
@@ -59,6 +57,7 @@ multicast -> aviso: leilão 1, n.º 1, valor 105, rui
 Cada nível inclui os anteriores: **Base** até ~12, **Intermédio** até ~16, **Completo** até 20.
 
 ### Nível Base
+
 - **B1** Servidor TCP concorrente (uma *thread* por cliente ou *pool* sem bloqueio, ex. `newCachedThreadPool`), porto configurável (`5050` por omissão).
 - **B2** Protocolo do Anexo A cumprido à letra; extensões documentadas no relatório sem alterar os comandos do anexo; mensagens inválidas devolvem `ERRO` sem derrubar o servidor; validado com `Conformidade.java`.
 - **B3** Registo e login (`REGISTAR` e `LOGIN`). A palavra-passe nunca aparece em claro: guarda-se apenas o resumo `SHA-256` (`MessageDigest`). Sem login só se pode registar, listar, consultar e sair.
@@ -68,12 +67,14 @@ Cada nível inclui os anteriores: **Base** até ~12, **Intermédio** até ~16, *
 - **B7** Histórico persistente em ficheiro (sem base de dados): registos com `SHA-256`, leilões criados, licitações aceites (gravadas **antes** de responder `OK`) e fechos. No arranque repõe o estado; uma última linha truncada não impede o arranque.
 
 ### Nível Intermédio
+
 - **I1** Cada licitação aceite e cada fecho gera um aviso multicast UDP com número de sequência por leilão (por omissão `239.255.0.1:6060`, configurável, grupo único com identificador do leilão no aviso).
 - **I2** O cliente acompanha um leilão em tempo real; ao detetar perda na sequência, recupera o estado por TCP (incluindo o número de sequência atual) e continua a mostrar os avisos seguintes uma só vez. Inclui opção para descartar 1 em cada `N` avisos para demonstração.
 - **I3** À hora de fecho, sem pedido de ninguém, o servidor fecha o leilão, grava no histórico e anuncia o vencedor (ou «sem vencedor») com atraso até `1 s`.
 - **I4** Se o servidor esteve parado à hora de fecho, ao arrancar fecha e anuncia os leilões vencidos.
 
 ### Nível Completo (Java RMI)
+
 - **C1** Consola de administração em processo separado via Java RMI (registo criado no servidor noutro porto, ex. `5051`): lista leilões, lista utilizadores com sessão iniciada e cancela um leilão aberto (sem vencedor, gravado no histórico, com aviso multicast e atomicidade partilhada com as *threads* TCP).
 - **C2** *Anti-sniping*: licitação aceite nos últimos `N` segundos (`N` configurável, ex. `30 s`) adia o fecho para `agora + N` pelo relógio do servidor (nunca antecipa), anunciado por multicast, refletido em `CONSULTAR` e persistido no histórico.
 
@@ -91,6 +92,7 @@ Cada nível inclui os anteriores: **Base** até ~12, **Intermédio** até ~16, *
 ## 5. O Que Entregar
 
 Ficheiro ZIP no Moodle (`8240696-8240748.zip`) contendo:
+
 1. **Código-fonte e `README.md`** com comandos para compilar e arrancar do zero, nível declarado e um comando pronto por cenário (reinício, aviso perdido, fecho, cancelamento e *anti-sniping*).
 2. **Relatório em PDF (máximo de 6 páginas):** extensões ao protocolo do Anexo A (multicast, pedido de estado, operações RMI), arquitetura, formato e leitura do histórico, decisões de concorrência, consistência e falhas, limitações assumidas, requisitos cumpridos e declaração do uso de IA.
 
