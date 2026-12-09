@@ -16,6 +16,9 @@ historico.log*
 # Empacotamentos / entregas
 *.zip
 
+# Ficheiros de apoio fora da entrega
+non_Rel/
+
 # IDEs e editores (VS Code, IntelliJ IDEA, Eclipse, NetBeans)
 .vscode/
 .idea/
