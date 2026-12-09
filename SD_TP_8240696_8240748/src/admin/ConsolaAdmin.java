@@ -11,11 +11,22 @@ import java.util.List;
  * Consola de administracao em processo separado via Java RMI (requisito C1).
  * Nao guarda estado proprio: todas as operacoes consultam ou alteram o servidor remotamente.
  *
- * Modos de utilizacao:
- *   1. Comando direto: java -cp out admin.ConsolaAdmin [host] [portoRMI] LISTAR | UTILIZADORES | CANCELAR <id>
- *   2. Interativo    : java -cp out admin.ConsolaAdmin [host] [portoRMI]
+ * <p>Modos de utilizacao:</p>
+ * <ol>
+ *   <li>Comando direto: {@code java -cp out admin.ConsolaAdmin [host] [portoRMI] LISTAR | UTILIZADORES | CANCELAR <id>}</li>
+ *   <li>Modo interativo: {@code java -cp out admin.ConsolaAdmin [host] [portoRMI]}</li>
+ * </ol>
+ *
+ * @author Diogo Costa (8240696)
+ * @author Jose Costa (8240748)
  */
 public class ConsolaAdmin {
+    /**
+     * Ponto de entrada da consola administrativa RMI.
+     *
+     * @param args argumentos opcionais: {@code [host] [portoRMI] [comando [id]]}
+     * @throws Exception em caso de erro de ligacao ao registo RMI ou de leitura da consola
+     */
     public static void main(String[] args) throws Exception {
         String host = "localhost";
         int portoRmi = 5051;

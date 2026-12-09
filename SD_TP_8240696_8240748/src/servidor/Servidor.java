@@ -18,7 +18,14 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Processo principal do servidor de leiloes em tempo real.
+ * Processo principal do servidor de leiloes em tempo real (Nivel Completo: B1-B7, I1-I4, C1-C2).
+ *
+ * <p>Inicializa a persistencia WAL, fecha leiloes vencidos durante paragens, cria o registo
+ * Java RMI interno, arranca o temporizador de fecho automatico e aceita ligacoes TCP
+ * concorrentes atraves de uma pool dinamica ({@code newCachedThreadPool}).</p>
+ *
+ * @author Diogo Costa (8240696)
+ * @author Jose Costa (8240748)
  */
 public class Servidor {
     // Referencia estatica forte para evitar recolha pelo Garbage Collector do objeto remoto RMI
@@ -49,6 +56,13 @@ public class Servidor {
         }
     }
 
+    /**
+     * Ponto de entrada do servidor de leiloes.
+     *
+     * @param args opcoes de linha de comandos ({@code --porto}, {@code --rmi}, {@code --grupo},
+     *             {@code --udp}, {@code --antisniping}, {@code --historico}, {@code --rmi-host})
+     * @throws Exception em caso de erro de configuracao, inicializacao de rede ou persistencia
+     */
     public static void main(String[] args) throws Exception {
         System.setProperty("java.net.preferIPv4Stack", "true");
 

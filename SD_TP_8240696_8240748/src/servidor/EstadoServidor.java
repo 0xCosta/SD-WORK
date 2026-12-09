@@ -13,11 +13,14 @@ import java.util.TreeMap;
 /**
  * Estado partilhado central do servidor e ponto unico de sincronizacao (regiao critica).
  *
- * Todos os metodos que leem ou alteram utilizadores, leiloes ou sessoes ativas sao
- * synchronized no monitor desta instancia. Tanto as threads TCP (AtendedorCliente),
- * como as threads Java RMI (ConsolaAdmin) e o temporizador de fecho (I3) competem
+ * <p>Todos os metodos que leem ou alteram utilizadores, leiloes ou sessoes ativas sao
+ * {@code synchronized} no monitor desta instancia. Tanto as threads TCP ({@link AtendedorCliente}),
+ * como as threads Java RMI ({@code ConsolaAdmin}) e o temporizador de fecho (I3) competem
  * pelo mesmo lock, garantindo atomicidade estrita entre licitacoes simultaneas (B5),
- * cancelamentos RMI (C1) e fechos pelo relogio do servidor (B6/I3/C2).
+ * cancelamentos RMI (C1) e fechos pelo relogio do servidor (B6/I3/C2).</p>
+ *
+ * @author Diogo Costa (8240696)
+ * @author Jose Costa (8240748)
  */
 public class EstadoServidor {
     private final Map<String, String> utilizadores = new HashMap<>();
@@ -29,6 +32,13 @@ public class EstadoServidor {
     private final DifusorMulticast difusor;
     private final int antiSnipingSeg;
 
+    /**
+     * Constroi o estado central do servidor.
+     *
+     * @param historico gestor de persistencia WAL em ficheiro
+     * @param difusor difusor de avisos UDP multicast (pode ser {@code null} em testes isolados)
+     * @param antiSnipingSeg janela de anti-sniping em segundos ({@code 0} desativa o adiamento)
+     */
     public EstadoServidor(Historico historico, DifusorMulticast difusor, int antiSnipingSeg) {
         this.historico = historico;
         this.difusor = difusor;
@@ -38,6 +48,9 @@ public class EstadoServidor {
     /**
      * Calcula o resumo SHA-256 em hexadecimal minusculo (requisito B3).
      * A palavra-passe nunca e guardada nem escrita em claro.
+     *
+     * @param texto texto de entrada (palavra-passe em claro)
+     * @return resumo SHA-256 com 64 caracteres hexadecimais minusculos
      */
     public static String sha256(String texto) {
         try {
@@ -108,6 +121,13 @@ public class EstadoServidor {
 
     // --- Operacoes do protocolo TCP (chamadas por AtendedorCliente) ---
 
+    /**
+     * Regista um novo utilizador no sistema, gravando apenas o resumo SHA-256 no historico.
+     *
+     * @param user nome de utilizador validado
+     * @param password palavra-passe em claro (convertida de imediato para SHA-256)
+     * @return {@code "OK"} ou mensagem {@code "ERRO EXISTE ..."} / {@code "ERRO INTERNO ..."}
+     */
     public synchronized String registar(String user, String password) {
         if (utilizadores.containsKey(user)) {
             return "ERRO EXISTE utilizador ja registado";
@@ -122,6 +142,13 @@ public class EstadoServidor {
         return "OK";
     }
 
+    /**
+     * Autentica um utilizador e incrementa a contagem de sessoes ativas desse utilizador.
+     *
+     * @param user nome de utilizador
+     * @param password palavra-passe fornecida
+     * @return {@code "OK"} ou {@code "ERRO CREDENCIAIS ..."}
+     */
     public synchronized String login(String user, String password) {
         String hashEsperado = utilizadores.get(user);
         if (hashEsperado == null || !hashEsperado.equals(sha256(password))) {
@@ -131,6 +158,11 @@ public class EstadoServidor {
         return "OK";
     }
 
+    /**
+     * Encerra uma sessao ativa do utilizador indicado (chamado em SAIR ou desconexao TCP).
+     *
+     * @param user nome do utilizador cuja sessao terminou (ignorado se {@code null})
+     */
     public synchronized void terminarSessao(String user) {
         if (user == null) {
             return;
@@ -138,6 +170,16 @@ public class EstadoServidor {
         sessoesAtivas.computeIfPresent(user, (k, v) -> v > 1 ? v - 1 : null);
     }
 
+    /**
+     * Cria um novo leilao, persiste-o no historico e atribui-lhe um identificador sequencial.
+     *
+     * @param criador utilizador autenticado criador do leilao
+     * @param base preco base minimo
+     * @param incremento incremento minimo entre licitacoes
+     * @param duracaoSeg duracao em segundos a partir do relogio do servidor
+     * @param artigo descricao do artigo
+     * @return {@code "OK id=<id>"} ou {@code "ERRO INTERNO ..."}
+     */
     public synchronized String criarLeilao(String criador, int base, int incremento, int duracaoSeg, String artigo) {
         int id = proximoId;
         long agora = System.currentTimeMillis();
@@ -153,6 +195,11 @@ public class EstadoServidor {
         return "OK id=" + id;
     }
 
+    /**
+     * Lista todos os leiloes por ordem crescente de id, fechando previamente os que ja expiraram.
+     *
+     * @return lista de linhas no formato do Anexo A ({@code "OK <n>"} seguida de {@code n} linhas {@code "LEILAO ..."})
+     */
     public synchronized List<String> listar() {
         long agora = System.currentTimeMillis();
         fecharTodosExpirados(agora);
@@ -165,6 +212,12 @@ public class EstadoServidor {
         return resposta;
     }
 
+    /**
+     * Consulta o estado atual de um leilao pelo formato exato do Anexo A.
+     *
+     * @param id identificador do leilao
+     * @return {@code "OK <registo>"} ou {@code "ERRO INEXISTENTE ..."}
+     */
     public synchronized String consultar(int id) {
         Leilao l = leiloes.get(id);
         if (l == null) {
@@ -176,7 +229,10 @@ public class EstadoServidor {
     }
 
     /**
-     * Extensao ao protocolo (comando ESTADO <id>) para recuperacao de perdas UDP via TCP (I2).
+     * Extensao ao protocolo (comando {@code ESTADO <id>}) para recuperacao de perdas UDP via TCP (I2).
+     *
+     * @param id identificador do leilao
+     * @return {@code "OK seq=<seq> cancelado=<bool> <registo>"} ou {@code "ERRO INEXISTENTE ..."}
      */
     public synchronized String estadoEstendido(int id) {
         Leilao l = leiloes.get(id);
@@ -188,6 +244,15 @@ public class EstadoServidor {
         return "OK seq=" + l.sequenciaAviso + " cancelado=" + l.cancelado + " " + l.formatarRegisto(agora);
     }
 
+    /**
+     * Processa uma licitacao de forma atomica: valida regras do Anexo A, aplica anti-sniping (C2),
+     * persiste no historico antes de responder OK (B7) e difunde aviso UDP multicast (I1).
+     *
+     * @param licitador utilizador autenticado que efetua a licitacao
+     * @param id identificador do leilao
+     * @param valor valor proposto
+     * @return {@code "OK n=<k>"} ou erro ({@code INEXISTENTE}, {@code FECHADO}, {@code PROPRIO}, {@code BAIXA}, {@code INTERNO})
+     */
     public synchronized String licitar(String licitador, int id, int valor) {
         Leilao l = leiloes.get(id);
         if (l == null) {
@@ -247,6 +312,12 @@ public class EstadoServidor {
 
     // --- Fecho automatico pelo relogio do servidor (I3 e I4) ---
 
+    /**
+     * Fecha todos os leiloes cuja hora de fecho ja foi atingida pelo relogio do servidor,
+     * gravando cada fecho no historico e emitindo o aviso multicast respetivo (I3 e I4).
+     *
+     * @return numero de leiloes fechados nesta verificacao
+     */
     public synchronized int fecharLeiloesVencidos() {
         return fecharTodosExpirados(System.currentTimeMillis());
     }
@@ -283,6 +354,11 @@ public class EstadoServidor {
 
     // --- Operacoes de administracao via Java RMI (C1) ---
 
+    /**
+     * Operacao RMI que lista todos os leiloes com o respetivo numero de sequencia e estado de cancelamento.
+     *
+     * @return lista ordenada de leiloes formatados para a consola de administracao
+     */
     public synchronized List<String> adminListarLeiloes() {
         long agora = System.currentTimeMillis();
         fecharTodosExpirados(agora);
@@ -294,10 +370,22 @@ public class EstadoServidor {
         return lista;
     }
 
+    /**
+     * Operacao RMI que devolve os utilizadores com pelo menos uma sessao TCP iniciada.
+     *
+     * @return lista ordenada de nomes de utilizadores online
+     */
     public synchronized List<String> adminListarUtilizadoresOnline() {
         return new ArrayList<>(sessoesAtivas.keySet());
     }
 
+    /**
+     * Operacao RMI que cancela atomicamente um leilao aberto, removendo vencedor,
+     * persistindo o cancelamento no historico e difundindo aviso multicast {@code tipo=CANCELADO}.
+     *
+     * @param id identificador do leilao a cancelar
+     * @return {@code "OK ..."} em caso de sucesso ou {@code "ERRO ..."} se inexistente, fechado ou erro de I/O
+     */
     public synchronized String adminCancelarLeilao(int id) {
         Leilao l = leiloes.get(id);
         if (l == null) {

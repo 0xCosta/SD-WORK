@@ -2,7 +2,10 @@ package servidor;
 
 /**
  * Representa um leilao em memoria no servidor.
- * Todos os acessos e mutacoes ocorrem sob a protecao do monitor de EstadoServidor.
+ * Todos os acessos e mutacoes ocorrem sob a protecao do monitor de {@link EstadoServidor}.
+ *
+ * @author Diogo Costa (8240696)
+ * @author Jose Costa (8240748)
  */
 public class Leilao {
     final int id;
@@ -19,6 +22,16 @@ public class Leilao {
     int licitacoes;
     int sequenciaAviso;
 
+    /**
+     * Cria um novo leilao aberto sem licitacoes.
+     *
+     * @param id identificador unico atribuido pelo servidor
+     * @param artigo descricao do artigo em leilao
+     * @param base preco base minimo (inteiro nao negativo)
+     * @param incremento incremento minimo entre licitacoes sucessivas (inteiro positivo)
+     * @param criador nome do utilizador que criou o leilao
+     * @param horaFechoMillis instante de fecho em milissegundos (relogio do servidor)
+     */
     public Leilao(int id, String artigo, int base, int incremento, String criador, long horaFechoMillis) {
         this.id = id;
         this.artigo = artigo;
@@ -36,6 +49,9 @@ public class Leilao {
 
     /**
      * Calcula o tempo restante em segundos, arredondado para cima conforme o Anexo A.
+     *
+     * @param agoraMillis instante atual do relogio do servidor em milissegundos
+     * @return segundos restantes ate ao fecho, ou {@code 0} se fechado ou expirado
      */
     public long calcularRestanteSeg(long agoraMillis) {
         if (fechado) {
@@ -50,6 +66,9 @@ public class Leilao {
 
     /**
      * Formata o registo do leilao exatamente pela ordem de campos do Anexo A.
+     *
+     * @param agoraMillis instante atual do relogio do servidor em milissegundos
+     * @return representacao textual do leilao no formato {@code id=... estado=... ... artigo=...}
      */
     public String formatarRegisto(long agoraMillis) {
         String estadoStr = fechado ? "FECHADO" : "ABERTO";

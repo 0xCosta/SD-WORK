@@ -4,14 +4,22 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Utilitarios de parsing partilhados entre Cliente e ferramentas de demonstracao.
+ * Utilitarios de parsing de mensagens chave=valor partilhados entre o Cliente
+ * e as ferramentas de demonstracao.
+ *
+ * @author Diogo Costa (8240696)
+ * @author Jose Costa (8240748)
  */
 public final class Mensagens {
     private Mensagens() {
     }
 
     /**
-     * Faz parsing de pares chave=valor separados por espaco, preservando artigo=... no fim.
+     * Faz parsing de pares {@code chave=valor} separados por espaco, preservando
+     * o campo {@code artigo=...} ate ao fim da linha (podendo conter espacos).
+     *
+     * @param texto linha de pares chave=valor a analisar
+     * @return mapa com as chaves e respetivos valores extraidos
      */
     public static Map<String, String> parseChaveValor(String texto) {
         Map<String, String> m = new HashMap<>();

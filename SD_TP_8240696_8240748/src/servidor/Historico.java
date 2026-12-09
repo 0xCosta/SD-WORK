@@ -14,27 +14,40 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
 /**
- * Gestor de persistencia em ficheiro de texto UTF-8 (Write-Ahead Log).
+ * Gestor de persistencia em ficheiro de texto UTF-8 (Write-Ahead Log, requisito B7).
  *
- * Formato das linhas (campos separados por '\t', terminados por "\tEND\n"):
- *   USER     \t <utilizador> \t <sha256> \t END
- *   CRIAR    \t <id> \t <criador> \t <base> \t <incremento> \t <horaFechoMillis> \t <artigo> \t END
- *   LICITAR  \t <id> \t <licitador> \t <valor> \t <numOrdem> \t <novaHoraFechoMillis> \t <seqAviso> \t END
- *   FECHAR   \t <id> \t <vencedor> \t <seqAviso> \t END
- *   CANCELAR \t <id> \t <seqAviso> \t END
+ * <p>Formato das linhas (campos separados por {@code '\t'}, terminados por {@code "\tEND\n"}):</p>
+ * <ul>
+ *   <li>{@code USER\t<utilizador>\t<sha256>\tEND}</li>
+ *   <li>{@code CRIAR\t<id>\t<criador>\t<base>\t<incremento>\t<horaFechoMillis>\t<artigo>\tEND}</li>
+ *   <li>{@code LICITAR\t<id>\t<licitador>\t<valor>\t<numOrdem>\t<novaHoraFechoMillis>\t<seqAviso>\tEND}</li>
+ *   <li>{@code FECHAR\t<id>\t<vencedor>\t<seqAviso>\tEND}</li>
+ *   <li>{@code CANCELAR\t<id>\t<seqAviso>\tEND}</li>
+ * </ul>
+ *
+ * @author Diogo Costa (8240696)
+ * @author Jose Costa (8240748)
  */
 public class Historico implements AutoCloseable {
     private final Path ficheiro;
     private FileOutputStream out;
 
+    /**
+     * Cria um gestor de historico associado ao caminho de ficheiro indicado.
+     *
+     * @param ficheiro caminho do ficheiro de historico WAL
+     */
     public Historico(Path ficheiro) {
         this.ficheiro = ficheiro;
     }
 
     /**
-     * Carrega o historico existente para repor o estado em memoria.
+     * Carrega o historico existente para repor o estado em memoria e abre o ficheiro em modo append.
      * Se a ultima linha estiver truncada (por queda durante a gravacao), ignora-a
      * e trunca o ficheiro ate ao ultimo registo valido para nao corromper escritas futuras.
+     *
+     * @param estado instancia de {@link EstadoServidor} a reconstruir
+     * @throws IOException em caso de erro de leitura/escrita ou corrupcao no meio do ficheiro
      */
     public synchronized void carregarEAbrir(EstadoServidor estado) throws IOException {
         Path pai = ficheiro.toAbsolutePath().getParent();
@@ -191,10 +204,28 @@ public class Historico implements AutoCloseable {
         out.flush();
     }
 
+    /**
+     * Persiste o registo de um novo utilizador com o respetivo resumo SHA-256.
+     *
+     * @param user nome de utilizador
+     * @param sha256 resumo hexadecimal SHA-256 da palavra-passe
+     * @throws IOException em caso de falha de escrita no ficheiro
+     */
     public void registarUtilizador(String user, String sha256) throws IOException {
         escreverRegisto("USER", user, sha256);
     }
 
+    /**
+     * Persiste a criacao de um novo leilao.
+     *
+     * @param id identificador unico do leilao
+     * @param criador utilizador criador do leilao
+     * @param base preco base minimo
+     * @param incremento incremento minimo de licitacao
+     * @param horaFechoMillis instante de fecho em milissegundos (relogio do servidor)
+     * @param artigo descricao do artigo
+     * @throws IOException em caso de falha de escrita no ficheiro
+     */
     public void registarCriacao(int id, String criador, int base, int incremento, long horaFechoMillis, String artigo) throws IOException {
         escreverRegisto("CRIAR",
                 Integer.toString(id),
@@ -205,6 +236,17 @@ public class Historico implements AutoCloseable {
                 artigo);
     }
 
+    /**
+     * Persiste uma licitacao aceite (antes de o servidor responder OK ao cliente).
+     *
+     * @param id identificador do leilao
+     * @param licitador utilizador autor da licitacao
+     * @param valor valor licitado
+     * @param numOrdem numero de ordem da licitacao no leilao
+     * @param novaHoraFechoMillis hora de fecho atualizada (inclui eventual anti-sniping)
+     * @param seqAviso numero de sequencia do aviso multicast correspondente
+     * @throws IOException em caso de falha de escrita no ficheiro
+     */
     public void registarLicitacao(int id, String licitador, int valor, int numOrdem, long novaHoraFechoMillis, int seqAviso) throws IOException {
         escreverRegisto("LICITAR",
                 Integer.toString(id),
@@ -215,6 +257,14 @@ public class Historico implements AutoCloseable {
                 Integer.toString(seqAviso));
     }
 
+    /**
+     * Persiste o fecho automatico de um leilao por expiracao do tempo.
+     *
+     * @param id identificador do leilao
+     * @param vencedor utilizador vencedor ou {@code "-"} se nao houve licitacoes
+     * @param seqAviso numero de sequencia do aviso multicast de fecho
+     * @throws IOException em caso de falha de escrita no ficheiro
+     */
     public void registarFecho(int id, String vencedor, int seqAviso) throws IOException {
         escreverRegisto("FECHAR",
                 Integer.toString(id),
@@ -222,12 +272,24 @@ public class Historico implements AutoCloseable {
                 Integer.toString(seqAviso));
     }
 
+    /**
+     * Persiste o cancelamento administrativo de um leilao via Java RMI.
+     *
+     * @param id identificador do leilao cancelado
+     * @param seqAviso numero de sequencia do aviso multicast de cancelamento
+     * @throws IOException em caso de falha de escrita no ficheiro
+     */
     public void registarCancelamento(int id, int seqAviso) throws IOException {
         escreverRegisto("CANCELAR",
                 Integer.toString(id),
                 Integer.toString(seqAviso));
     }
 
+    /**
+     * Faz flush e fecha o fluxo de escrita do ficheiro de historico.
+     *
+     * @throws IOException em caso de erro ao encerrar o ficheiro
+     */
     @Override
     public synchronized void close() throws IOException {
         if (out != null) {

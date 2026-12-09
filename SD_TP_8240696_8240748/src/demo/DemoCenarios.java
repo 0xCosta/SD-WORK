@@ -23,7 +23,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Ferramenta de demonstracao rapida (1 comando por cenario) para avaliacao
- * e teste automatico dos requisitos do Trabalho Pratico.
+ * e teste automatico dos requisitos do Trabalho Pratico:
+ * {@code aviso-perdido}, {@code fecho}, {@code cancelamento}, {@code anti-sniping},
+ * {@code reinicio-prep} e {@code concorrencia}.
+ *
+ * @author Diogo Costa (8240696)
+ * @author Jose Costa (8240748)
  */
 public class DemoCenarios {
     private static String host = "localhost";
@@ -32,6 +37,13 @@ public class DemoCenarios {
     private static String grupoMcast = "239.255.0.1";
     private static int portoUdp = 6060;
 
+    /**
+     * Executa o cenario de demonstracao selecionado pela linha de comandos.
+     *
+     * @param args nome do cenario seguido de opcoes opcionais ({@code --host}, {@code --porto},
+     *             {@code --rmi}, {@code --grupo}, {@code --udp})
+     * @throws Exception em caso de falha na execucao do cenario
+     */
     public static void main(String[] args) throws Exception {
         System.setProperty("java.net.preferIPv4Stack", "true");
 

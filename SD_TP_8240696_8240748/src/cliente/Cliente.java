@@ -16,19 +16,31 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Cliente de consola do sistema de leiloes.
+ * Cliente de consola do sistema de leiloes em tempo real.
  *
- * Funcionalidades:
- *  - Envio interativo de comandos do Anexo A por TCP (UTF-8, terminados em '\n').
- *  - Escuta em tempo real de avisos UDP multicast numa thread dedicada (I1).
- *  - Detecao de perdas por numero de sequencia (seq > ultimo + 1) e recuperacao via TCP ESTADO <id> (I2).
- *  - Opcao --descartar N (ou comando DESCARTAR N) para simular perdas 1 em N na demonstracao (I2).
+ * <p>Funcionalidades principais:</p>
+ * <ul>
+ *   <li>Envio interativo de comandos do Anexo A por TCP (UTF-8, terminados em {@code '\n'}).</li>
+ *   <li>Escuta em tempo real de avisos UDP multicast numa thread dedicada (I1).</li>
+ *   <li>Detecao de perdas por numero de sequencia ({@code seq > ultimo + 1}) e recuperacao via TCP {@code ESTADO <id>} (I2).</li>
+ *   <li>Opcao {@code --descartar N} (ou comando {@code DESCARTAR N}) para simular perdas 1 em N na demonstracao (I2).</li>
+ * </ul>
+ *
+ * @author Diogo Costa (8240696)
+ * @author Jose Costa (8240748)
  */
 public class Cliente {
     private static final Map<Integer, Integer> acompanhados = new HashMap<>();
     private static volatile int descartarCadaN = 0;
     private static int contadorRecebidosAcompanhados = 0;
 
+    /**
+     * Ponto de entrada do cliente interativo de consola.
+     *
+     * @param args opcoes de linha de comandos ({@code --host}, {@code --porto}, {@code --grupo},
+     *             {@code --udp}, {@code --descartar}, {@code --acompanhar}, {@code --so-acompanhar})
+     * @throws Exception em caso de erro de ligacao TCP/UDP ou leitura da consola
+     */
     public static void main(String[] args) throws Exception {
         System.setProperty("java.net.preferIPv4Stack", "true");
 

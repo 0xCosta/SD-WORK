@@ -11,8 +11,11 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Thread responsavel por atender uma ligacao TCP de um cliente, cumprindo
- * integralmente a gramatica e a ordem de validacao do Anexo A.
+ * Tarefa executada por thread dedicada na pool do servidor para atender uma ligacao TCP
+ * de um cliente, cumprindo integralmente a gramatica, limites e ordem de validacao do Anexo A.
+ *
+ * @author Diogo Costa (8240696)
+ * @author Jose Costa (8240748)
  */
 public class AtendedorCliente implements Runnable {
     private static final int MAX_CHARS_LINHA = 1024;
@@ -23,6 +26,13 @@ public class AtendedorCliente implements Runnable {
     private final Set<Socket> socketsAtivos;
     private String utilizadorAtual;
 
+    /**
+     * Cria um atendedor para a ligacao TCP de um cliente.
+     *
+     * @param socket socket TCP aceite pelo servidor
+     * @param estado estado partilhado sincronizado do servidor
+     * @param socketsAtivos conjunto concorrente de sockets ativos para encerramento limpo
+     */
     public AtendedorCliente(Socket socket, EstadoServidor estado, Set<Socket> socketsAtivos) {
         this.socket = socket;
         this.estado = estado;
