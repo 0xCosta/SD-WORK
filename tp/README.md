@@ -1,5 +1,6 @@
 # Trabalho Prático de Sistemas Distribuídos (2026/2027) — Leilões em Tempo Real
 
+**Autores:** Diogo Costa (`8240696`) e José Costa (`8240748`)  
 **Nível declarado:** **Nível Completo** (inclui Nível Base `B1–B7`, Nível Intermédio `I1–I4` e Nível Completo `C1–C2`).  
 **Tecnologia:** Java 17+ (apenas biblioteca padrão, interface de consola).
 
@@ -129,4 +130,4 @@ java "-Djava.net.preferIPv4Stack=true" -cp out demo.DemoCenarios concorrencia
 
 ## 4. Limpar Ficheiros Gerados Antes de Empacotar o ZIP
 
-Antes de criar o ficheiro `.zip` para entrega no Moodle (`<num_aluno>.zip`), remover a pasta `out/` e eventuais `*.log`, mantendo `src/`, `Conformidade.java`, `README.md` e `Relatorio.pdf`.
+Antes de criar o ficheiro `.zip` para entrega no Moodle (`8240696-8240748.zip`), remover a pasta `out/` e eventuais `*.log`, mantendo `src/`, `Conformidade.java`, `README.md` e `Relatorio.pdf`.
