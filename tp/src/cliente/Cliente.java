@@ -11,19 +11,27 @@ import java.net.InetSocketAddress;
 import java.net.MulticastSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Cliente de consola do sistema de leiloes em tempo real.
  *
- * <p>Funcionalidades principais:</p>
+ * <p>
+ * Funcionalidades principais:
+ * </p>
  * <ul>
- *   <li>Envio interativo de comandos do Anexo A por TCP (UTF-8, terminados em {@code '\n'}).</li>
- *   <li>Escuta em tempo real de avisos UDP multicast numa thread dedicada (I1).</li>
- *   <li>Detecao de perdas por numero de sequencia ({@code seq > ultimo + 1}) e recuperacao via TCP {@code ESTADO <id>} (I2).</li>
- *   <li>Opcao {@code --descartar N} (ou comando {@code DESCARTAR N}) para simular perdas 1 em N na demonstracao (I2).</li>
+ * <li>Envio interativo de comandos do Anexo A por TCP (UTF-8, terminados em
+ * {@code '\n'}).</li>
+ * <li>Escuta em tempo real de avisos UDP multicast numa thread dedicada
+ * (I1).</li>
+ * <li>Detecao de perdas por numero de sequencia ({@code seq > ultimo + 1}) e
+ * recuperacao via TCP {@code ESTADO <id>} (I2).</li>
+ * <li>Opcao {@code --descartar N} (ou comando {@code DESCARTAR N}) para simular
+ * perdas 1 em N na demonstracao (I2).</li>
  * </ul>
  *
  * @author Diogo Costa (8240696)
@@ -37,8 +45,10 @@ public class Cliente {
     /**
      * Ponto de entrada do cliente interativo de consola.
      *
-     * @param args opcoes de linha de comandos ({@code --host}, {@code --porto}, {@code --grupo},
-     *             {@code --udp}, {@code --descartar}, {@code --acompanhar}, {@code --so-acompanhar})
+     * @param args opcoes de linha de comandos ({@code --host}, {@code --porto},
+     *             {@code --grupo},
+     *             {@code --udp}, {@code --descartar}, {@code --acompanhar},
+     *             {@code --so-acompanhar})
      * @throws Exception em caso de erro de ligacao TCP/UDP ou leitura da consola
      */
     public static void main(String[] args) throws Exception {
@@ -92,9 +102,10 @@ public class Cliente {
         final AtomicBoolean ativo = new AtomicBoolean(true);
 
         try (Socket tcpSocket = new Socket(srvHost, srvPorto);
-             BufferedReader tcpIn = new BufferedReader(new InputStreamReader(tcpSocket.getInputStream(), StandardCharsets.UTF_8));
-             OutputStream tcpOut = tcpSocket.getOutputStream();
-             MulticastSocket mcastSocket = new MulticastSocket(mcastPorto)) {
+                BufferedReader tcpIn = new BufferedReader(
+                        new InputStreamReader(tcpSocket.getInputStream(), StandardCharsets.UTF_8));
+                OutputStream tcpOut = tcpSocket.getOutputStream();
+                MulticastSocket mcastSocket = new MulticastSocket(mcastPorto)) {
 
             InetAddress grupoAddr = InetAddress.getByName(mcastGrupo);
             mcastSocket.joinGroup(new InetSocketAddress(grupoAddr, mcastPorto), null);
@@ -138,8 +149,9 @@ public class Cliente {
                 }
 
                 String cmdUpper = linha.trim();
-                if (cmdUpper.equalsIgnoreCase("AJUDA") || cmdUpper.equalsIgnoreCase("HELP")) {
-                    imprimirComandos();
+                if (cmdUpper.equalsIgnoreCase("AJUDA") || cmdUpper.equalsIgnoreCase("HELP")
+                        || cmdUpper.equalsIgnoreCase("/AJUDA") || cmdUpper.equalsIgnoreCase("/HELP")) {
+                    imprimirMenuAjuda();
                     continue;
                 }
                 if (cmdUpper.startsWith("ACOMPANHAR ")) {
@@ -179,6 +191,39 @@ public class Cliente {
                     continue;
                 }
 
+                if (cmdUpper.equals("LISTAR ABERTOS") || cmdUpper.equals("LISTAR FECHADOS")
+                        || cmdUpper.equals("LISTAR TODOS")) {
+                    String filtro = cmdUpper.substring("LISTAR ".length());
+                    enviarTcp(tcpOut, "LISTAR");
+                    String respLista = tcpIn.readLine();
+                    if (respLista == null) {
+                        System.out.println("[TCP] Ligacao encerrada pelo servidor.");
+                        break;
+                    }
+                    if (!respLista.startsWith("OK ")) {
+                        System.out.println(respLista);
+                        continue;
+                    }
+                    int total = Integer.parseInt(respLista.substring(3).trim());
+                    List<String> filtrados = new ArrayList<>();
+                    for (int i = 0; i < total; i++) {
+                        String item = tcpIn.readLine();
+                        if (item == null) {
+                            break;
+                        }
+                        if ("TODOS".equals(filtro)
+                                || ("ABERTOS".equals(filtro) && item.contains(" estado=ABERTO "))
+                                || ("FECHADOS".equals(filtro) && item.contains(" estado=FECHADO "))) {
+                            filtrados.add(item);
+                        }
+                    }
+                    System.out.println("Leiloes (" + filtro + "): " + filtrados.size() + " de " + total);
+                    for (String f : filtrados) {
+                        System.out.println(f);
+                    }
+                    continue;
+                }
+
                 enviarTcp(tcpOut, linha);
                 String resp = tcpIn.readLine();
                 if (resp == null) {
@@ -211,13 +256,15 @@ public class Cliente {
     }
 
     /**
-     * Inicia o acompanhamento em tempo real de um leilao, consultando o seu estado atual
+     * Inicia o acompanhamento em tempo real de um leilao, consultando o seu estado
+     * atual
      * e numero de sequencia inicial por TCP ({@code ESTADO <id>}).
      *
-     * @param host endereco do servidor
-     * @param porto porto TCP do servidor
-     * @param id identificador do leilao a acompanhar
-     * @param permitirInexistente se {@code true}, regista acompanhamento a partir de {@code seq=0} mesmo se ainda nao existir
+     * @param host                endereco do servidor
+     * @param porto               porto TCP do servidor
+     * @param id                  identificador do leilao a acompanhar
+     * @param permitirInexistente se {@code true}, regista acompanhamento a partir
+     *                            de {@code seq=0} mesmo se ainda nao existir
      */
     private static void iniciarAcompanhamento(String host, int porto, int id, boolean permitirInexistente) {
         String estadoResp = consultarEstadoTcp(host, porto, id);
@@ -230,7 +277,8 @@ public class Cliente {
                 synchronized (acompanhados) {
                     acompanhados.putIfAbsent(id, 0);
                 }
-                System.out.println("[ACOMPANHAR #" + id + "] Leilao ainda nao existe; a aguardar avisos a partir de seq=1...");
+                System.out.println(
+                        "[ACOMPANHAR #" + id + "] Leilao ainda nao existe; a aguardar avisos a partir de seq=1...");
             } else {
                 System.out.println(estadoResp);
             }
@@ -249,14 +297,17 @@ public class Cliente {
     }
 
     /**
-     * Ciclo executado na thread {@code MulticastListener} para receber datagramas UDP,
-     * aplicar simulacao de perdas ({@code --descartar}), ignorar duplicados ({@code seq <= ultimo})
-     * e recuperar estado por TCP quando deteta falhas na sequencia ({@code seq > ultimo + 1}).
+     * Ciclo executado na thread {@code MulticastListener} para receber datagramas
+     * UDP,
+     * aplicar simulacao de perdas ({@code --descartar}), ignorar duplicados
+     * ({@code seq <= ultimo})
+     * e recuperar estado por TCP quando deteta falhas na sequencia
+     * ({@code seq > ultimo + 1}).
      *
      * @param mcastSocket socket multicast subscrito ao grupo do servidor
-     * @param host endereco do servidor para recuperacao TCP
-     * @param porto porto TCP do servidor
-     * @param ativo flag atomica que controla a execucao da thread ouvinte
+     * @param host        endereco do servidor para recuperacao TCP
+     * @param porto       porto TCP do servidor
+     * @param ativo       flag atomica que controla a execucao da thread ouvinte
      */
     private static void escutarMulticast(MulticastSocket mcastSocket, String host, int porto, AtomicBoolean ativo) {
         byte[] buf = new byte[2048];
@@ -337,9 +388,9 @@ public class Cliente {
      * Formata e imprime na consola um aviso multicast recebido em tempo real
      * ({@code LICITACAO}, {@code FECHO} ou {@code CANCELADO}).
      *
-     * @param id identificador do leilao
+     * @param id  identificador do leilao
      * @param seq numero de sequencia do aviso
-     * @param c mapa de campos chave=valor extraidos do datagrama
+     * @param c   mapa de campos chave=valor extraidos do datagrama
      */
     private static void imprimirAvisoTempoReal(int id, int seq, Map<String, String> c) {
         String tipo = c.getOrDefault("tipo", "?");
@@ -357,7 +408,8 @@ public class Cliente {
                         + txtVenc + ", melhor=" + c.get("melhor") + ", licitacoes=" + c.get("licitacoes"));
                 break;
             case "CANCELADO":
-                System.out.println("\n[AVISO #" + id + " seq=" + seq + "] LEILAO CANCELADO pela administracao (sem vencedor).");
+                System.out.println(
+                        "\n[AVISO #" + id + " seq=" + seq + "] LEILAO CANCELADO pela administracao (sem vencedor).");
                 break;
             default:
                 System.out.println("\n[AVISO #" + id + " seq=" + seq + "] " + c);
@@ -365,17 +417,20 @@ public class Cliente {
     }
 
     /**
-     * Abre uma ligacao TCP curta ao servidor para invocar {@code ESTADO <id>} e encerrar com {@code SAIR}.
+     * Abre uma ligacao TCP curta ao servidor para invocar {@code ESTADO <id>} e
+     * encerrar com {@code SAIR}.
      *
-     * @param host endereco do servidor
+     * @param host  endereco do servidor
      * @param porto porto TCP do servidor
-     * @param id identificador do leilao
-     * @return linha de resposta do servidor ou {@code null} em caso de erro de ligacao
+     * @param id    identificador do leilao
+     * @return linha de resposta do servidor ou {@code null} em caso de erro de
+     *         ligacao
      */
     private static String consultarEstadoTcp(String host, int porto, int id) {
         try (Socket s = new Socket(host, porto);
-             BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
-             OutputStream out = s.getOutputStream()) {
+                BufferedReader in = new BufferedReader(
+                        new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
+                OutputStream out = s.getOutputStream()) {
             s.setSoTimeout(5000);
             enviarTcp(out, "ESTADO " + id);
             String resp = in.readLine();
@@ -387,9 +442,10 @@ public class Cliente {
     }
 
     /**
-     * Envia uma linha de comando terminada em {@code '\n'} em UTF-8 para o servidor TCP.
+     * Envia uma linha de comando terminada em {@code '\n'} em UTF-8 para o servidor
+     * TCP.
      *
-     * @param out stream de saida do socket TCP
+     * @param out   stream de saida do socket TCP
      * @param linha comando a enviar
      * @throws IOException em caso de erro de escrita no socket
      */
@@ -399,12 +455,42 @@ public class Cliente {
     }
 
     /**
-     * Imprime na consola o resumo dos comandos de protocolo TCP e dos comandos locais do cliente.
+     * Imprime na consola o resumo dos comandos de protocolo TCP e dos comandos
+     * locais do cliente.
      */
     private static void imprimirComandos() {
-        System.out.println("Comandos protocolo: REGISTAR <u> <pw> | LOGIN <u> <pw> | CRIAR <base> <inc> <dur> <artigo>");
-        System.out.println("                    LISTAR | CONSULTAR <id> | ESTADO <id> | LICITAR <id> <valor> | SAIR");
-        System.out.println("Comandos locais   : ACOMPANHAR <id> | PARAR <id> | DESCARTAR <N> | AJUDA");
+        System.out.println(
+                "Comandos protocolo: REGISTAR <utilizador> <palavra-passe> | LOGIN <utilizador> <palavra-passe>");
+        System.out.println("                    CRIAR <preco_base> <incremento> <duracao_segundos> <artigo>");
+        System.out.println("                    LISTAR [ABERTOS|FECHADOS|TODOS] | CONSULTAR <id_leilao> | ESTADO <id_leilao>");
+        System.out.println("                    LICITAR <id_leilao> <valor> | SAIR");
+        System.out.println("Comandos locais   : ACOMPANHAR <id_leilao> | PARAR <id_leilao> | DESCARTAR <cada_N_avisos> | AJUDA (ou /HELP)");
+    }
+
+    /**
+     * Imprime na consola um menu detalhado de ajuda explicando o que cada comando
+     * faz.
+     */
+    private static void imprimirMenuAjuda() {
+        System.out.println("=== MENU DE AJUDA - CLIENTE DE LEILOES ===");
+        System.out.println("Comandos enviados ao servidor (protocolo TCP):");
+        System.out.println("  REGISTAR <utilizador> <palavra-passe>                         Cria uma nova conta de utilizador (nao inicia sessao).");
+        System.out.println("  LOGIN <utilizador> <palavra-passe>                            Inicia sessao com uma conta registada.");
+        System.out.println("  CRIAR <preco_base> <incremento> <duracao_segundos> <artigo>   Cria um novo leilao (exige LOGIN).");
+        System.out.println("  LISTAR [ABERTOS|FECHADOS|TODOS]                               Lista todos os leiloes ou filtra localmente por abertos/fechados.");
+        System.out.println("  CONSULTAR <id_leilao>                                         Mostra os detalhes e o estado atual de um leilao.");
+        System.out.println("  ESTADO <id_leilao>                                            Mostra o estado completo do leilao com numero de sequencia e cancelamento.");
+        System.out.println("  LICITAR <id_leilao> <valor>                                   Efetua uma licitacao num leilao aberto (exige LOGIN; criador nao pode licitar).");
+        System.out.println("  SAIR                                                          Termina a sessao e fecha a ligacao ao servidor.");
+        System.out.println("Comandos locais do cliente (tempo real / multicast):");
+        System.out.println(
+                "  ACOMPANHAR <id_leilao>                                        Mostra avisos em tempo real do leilao indicado.");
+        System.out.println(
+                "  PARAR <id_leilao>                                             Deixa de acompanhar avisos em tempo real desse leilao.");
+        System.out.println(
+                "  DESCARTAR <cada_N_avisos>                                     Simula perda descartando 1 em cada N avisos UDP (0 desativa).");
+        System.out
+                .println("  AJUDA / HELP                                                  Mostra este menu de ajuda.");
     }
 
     /**
@@ -412,13 +498,14 @@ public class Cliente {
      */
     private static void imprimirAjudaCli() {
         System.out.println("Uso: java -Djava.net.preferIPv4Stack=true -cp out cliente.Cliente [opcoes]");
-        System.out.println("  --host <host>      Host do servidor (omissao: localhost)");
-        System.out.println("  --porto <n>        Porto TCP (omissao: 5050)");
-        System.out.println("  --grupo <ip>       Grupo multicast (omissao: 239.255.0.1)");
-        System.out.println("  --udp <n>          Porto UDP multicast (omissao: 6060)");
-        System.out.println("  --descartar <N>    Descarta 1 em cada N avisos recebidos (omissao: 0)");
-        System.out.println("  --acompanhar <ids> IDs de leiloes a acompanhar logo no arranque (ex: 1,2)");
+        System.out.println("  --host <endereco>          Endereco do servidor (omissao: localhost)");
+        System.out.println("  --porto <numero>           Porto TCP do servidor (omissao: 5050)");
+        System.out.println("  --grupo <endereco_ip>      Endereco do grupo multicast (omissao: 239.255.0.1)");
+        System.out.println("  --udp <numero>             Porto UDP multicast (omissao: 6060)");
+        System.out.println(
+                "  --descartar <cada_N>       Descarta 1 em cada N avisos recebidos para simular perda (omissao: 0)");
+        System.out.println(
+                "  --acompanhar <lista_ids>   Identificadores de leiloes a acompanhar logo no arranque (ex: 1,2)");
         System.out.println("  --so-acompanhar    Mantem-se ativo mesmo se stdin fechar");
     }
 }
-

@@ -5,6 +5,7 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.rmi.registry.LocateRegistry;
 import java.rmi.registry.Registry;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -56,7 +57,7 @@ public class ConsolaAdmin {
         }
 
         System.out.println("=== Consola de Administracao (Java RMI: " + host + ":" + portoRmi + ") ===");
-        System.out.println("Comandos: LISTAR | UTILIZADORES | CANCELAR <id> | SAIR");
+        System.out.println("Comandos: LISTAR [ABERTOS|FECHADOS|TODOS] | UTILIZADORES | CANCELAR <id_leilao> | AJUDA (ou /HELP) | SAIR");
 
         BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
         while (true) {
@@ -75,6 +76,10 @@ public class ConsolaAdmin {
             if ("SAIR".equals(cmd) || "EXIT".equals(cmd)) {
                 break;
             }
+            if ("AJUDA".equals(cmd) || "HELP".equals(cmd) || "/AJUDA".equals(cmd) || "/HELP".equals(cmd)) {
+                imprimirMenuAjuda();
+                continue;
+            }
             String arg = partes.length > 1 ? partes[1] : null;
             executarComando(admin, cmd, arg);
         }
@@ -91,12 +96,25 @@ public class ConsolaAdmin {
     private static void executarComando(AdminRMI admin, String cmd, String arg) throws Exception {
         switch (cmd) {
             case "LISTAR": {
+                String filtro = (arg == null) ? "TODOS" : arg.toUpperCase();
+                if (!"TODOS".equals(filtro) && !"ABERTOS".equals(filtro) && !"FECHADOS".equals(filtro)) {
+                    System.out.println("Uso: LISTAR [ABERTOS | FECHADOS | TODOS]");
+                    return;
+                }
                 List<String> leiloes = admin.listarLeiloes();
-                System.out.println("Leiloes registados (" + leiloes.size() + "):");
-                if (leiloes.isEmpty()) {
+                List<String> filtrados = new ArrayList<>();
+                for (String l : leiloes) {
+                    if ("TODOS".equals(filtro)
+                            || ("ABERTOS".equals(filtro) && l.contains(" estado=ABERTO "))
+                            || ("FECHADOS".equals(filtro) && l.contains(" estado=FECHADO "))) {
+                        filtrados.add(l);
+                    }
+                }
+                System.out.println("Leiloes (" + filtro + "): " + filtrados.size() + " de " + leiloes.size());
+                if (filtrados.isEmpty()) {
                     System.out.println("  (nenhum leilao)");
                 } else {
-                    for (String l : leiloes) {
+                    for (String l : filtrados) {
                         System.out.println("  " + l);
                     }
                 }
@@ -116,7 +134,7 @@ public class ConsolaAdmin {
             }
             case "CANCELAR": {
                 if (arg == null) {
-                    System.out.println("Uso: CANCELAR <id>");
+                    System.out.println("Uso: CANCELAR <id_leilao>");
                     return;
                 }
                 int id = Integer.parseInt(arg);
@@ -125,7 +143,7 @@ public class ConsolaAdmin {
                 break;
             }
             default:
-                System.out.println("Comando desconhecido: " + cmd + " (use LISTAR, UTILIZADORES, CANCELAR <id> ou SAIR)");
+                System.out.println("Comando desconhecido: " + cmd + " (escreva AJUDA para ver a lista de comandos)");
         }
     }
 
@@ -141,11 +159,23 @@ public class ConsolaAdmin {
     }
 
     /**
+     * Imprime na consola o menu detalhado de ajuda dos comandos administrativos.
+     */
+    private static void imprimirMenuAjuda() {
+        System.out.println("=== MENU DE AJUDA - CONSOLA DE ADMINISTRACAO (RMI) ===");
+        System.out.println("  LISTAR [ABERTOS|FECHADOS|TODOS]  Lista todos os leiloes ou filtra por abertos/fechados (com sequencia e cancelamento).");
+        System.out.println("  UTILIZADORES                     Lista os utilizadores com sessao TCP iniciada neste momento.");
+        System.out.println("  CANCELAR <id_leilao>             Cancela imediatamente um leilao aberto (sem vencedor) e avisa os clientes.");
+        System.out.println("  AJUDA / /HELP                    Mostra este menu de ajuda.");
+        System.out.println("  SAIR                             Encerra a consola de administracao.");
+    }
+
+    /**
      * Imprime na consola a sintaxe de utilizacao da ConsolaAdmin.
      */
     private static void imprimirAjuda() {
-        System.out.println("Uso: java -cp out admin.ConsolaAdmin [host] [portoRMI] [LISTAR | UTILIZADORES | CANCELAR <id>]");
-        System.out.println("Por omissao: host=localhost, portoRMI=5051.");
+        System.out.println("Uso: java -cp out admin.ConsolaAdmin [endereco_servidor] [porto_RMI] [LISTAR [ABERTOS|FECHADOS|TODOS] | UTILIZADORES | CANCELAR <id_leilao>]");
+        System.out.println("Por omissao: endereco_servidor=localhost, porto_RMI=5051.");
     }
 }
 

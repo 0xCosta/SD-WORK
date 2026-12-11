@@ -18,17 +18,23 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Processo principal do servidor de leiloes em tempo real (Nivel Completo: B1-B7, I1-I4, C1-C2).
+ * Processo principal do servidor de leiloes em tempo real (Nivel Completo:
+ * B1-B7, I1-I4, C1-C2).
  *
- * <p>Inicializa a persistencia WAL, fecha leiloes vencidos durante paragens, cria o registo
- * Java RMI interno, arranca o temporizador de fecho automatico e aceita ligacoes TCP
- * concorrentes atraves de uma pool dinamica ({@code newCachedThreadPool}).</p>
+ * <p>
+ * Inicializa a persistencia WAL, fecha leiloes vencidos durante paragens, cria
+ * o registo
+ * Java RMI interno, arranca o temporizador de fecho automatico e aceita
+ * ligacoes TCP
+ * concorrentes atraves de uma pool dinamica ({@code newCachedThreadPool}).
+ * </p>
  *
  * @author Diogo Costa (8240696)
  * @author Jose Costa (8240748)
  */
 public class Servidor {
-    // Referencia estatica forte para evitar recolha pelo Garbage Collector do objeto remoto RMI
+    // Referencia estatica forte para evitar recolha pelo Garbage Collector do
+    // objeto remoto RMI
     private static AdminRMIImpl adminServicoRef;
 
     /**
@@ -63,9 +69,12 @@ public class Servidor {
     /**
      * Ponto de entrada do servidor de leiloes.
      *
-     * @param args opcoes de linha de comandos ({@code --porto}, {@code --rmi}, {@code --grupo},
-     *             {@code --udp}, {@code --antisniping}, {@code --historico}, {@code --rmi-host})
-     * @throws Exception em caso de erro de configuracao, inicializacao de rede ou persistencia
+     * @param args opcoes de linha de comandos ({@code --porto}, {@code --rmi},
+     *             {@code --grupo},
+     *             {@code --udp}, {@code --antisniping}, {@code --historico},
+     *             {@code --rmi-host})
+     * @throws Exception em caso de erro de configuracao, inicializacao de rede ou
+     *                   persistencia
      */
     public static void main(String[] args) throws Exception {
         System.setProperty("java.net.preferIPv4Stack", "true");
@@ -150,12 +159,14 @@ public class Servidor {
             encerrarRecursos(serverSocket, socketsAtivos, poolClientes, temporizador, difusor, historico);
         }, "ShutdownServidor"));
 
-        System.out.println("=== Servidor de Leiloes em Tempo Real (Nivel Completo) ===");
-        System.out.println("TCP       : porto " + portoTcp);
-        System.out.println("RMI       : " + rmiHost + ":" + portoRmi + " (servico LeiloesAdmin)");
-        System.out.println("Multicast : " + grupoMulticast + ":" + portoUdp);
-        System.out.println("Anti-snipe: " + antiSnipingSeg + " s");
-        System.out.println("Historico : " + Path.of(ficheiroHistorico).toAbsolutePath());
+        System.out.println("=== Servidor de Leiloes em Tempo Real ===");
+        System.out.println("Porto TCP     : " + portoTcp);
+        System.out.println("Java RMI      : " + rmiHost + ":" + portoRmi + " (servico LeiloesAdmin)");
+        System.out.println("UDP Multicast : " + grupoMulticast + ":" + portoUdp);
+        System.out.println("Anti-sniping  : " + antiSnipingSeg + " segundos");
+        System.out.println("Historico     : " + Path.of(ficheiroHistorico).toAbsolutePath());
+        System.out.println("Estado        : A aguardar ligacoes de clientes.");
+        System.out.println("(prima Ctrl+C para encerrar)");
 
         try {
             while (!serverSocket.isClosed()) {
@@ -173,15 +184,17 @@ public class Servidor {
     }
 
     /**
-     * Encerra ordenadamente o {@link ServerSocket}, os sockets de clientes ativos, o temporizador,
-     * a pool de threads, o objeto remoto RMI, o difusor multicast e o ficheiro de historico.
+     * Encerra ordenadamente o {@link ServerSocket}, os sockets de clientes ativos,
+     * o temporizador,
+     * a pool de threads, o objeto remoto RMI, o difusor multicast e o ficheiro de
+     * historico.
      *
-     * @param serverSocket socket principal do servidor
+     * @param serverSocket  socket principal do servidor
      * @param socketsAtivos conjunto de ligacoes TCP ativas
-     * @param poolClientes pool de threads de atendimento TCP
-     * @param temporizador executor agendado de fecho automatico
-     * @param difusor difusor UDP multicast
-     * @param historico gestor de persistencia em ficheiro
+     * @param poolClientes  pool de threads de atendimento TCP
+     * @param temporizador  executor agendado de fecho automatico
+     * @param difusor       difusor UDP multicast
+     * @param historico     gestor de persistencia em ficheiro
      */
     private static void encerrarRecursos(
             ServerSocket serverSocket,
@@ -218,10 +231,12 @@ public class Servidor {
     }
 
     /**
-     * Valida se o numero de porto cumpre os requisitos tecnicos (&gt;= 1024, &lt;= 65535 e nunca 5000).
+     * Valida se o numero de porto cumpre os requisitos tecnicos (&gt;= 1024, &lt;=
+     * 65535 e nunca 5000).
      *
      * @param porto numero de porto a validar
-     * @param nome etiqueta do protocolo para a mensagem de erro (ex.: {@code "TCP"}, {@code "RMI"}, {@code "UDP"})
+     * @param nome  etiqueta do protocolo para a mensagem de erro (ex.:
+     *              {@code "TCP"}, {@code "RMI"}, {@code "UDP"})
      */
     private static void validarPorto(int porto, String nome) {
         if (porto < 1024 || porto > 65535 || porto == 5000) {
@@ -235,13 +250,14 @@ public class Servidor {
      */
     private static void imprimirAjuda() {
         System.out.println("Uso: java -Djava.net.preferIPv4Stack=true -cp out servidor.Servidor [opcoes]");
-        System.out.println("  --porto <n>        Porto TCP (omissao: 5050)");
-        System.out.println("  --rmi <n>          Porto Java RMI (omissao: 5051)");
-        System.out.println("  --grupo <ip>       Grupo UDP multicast (omissao: 239.255.0.1)");
-        System.out.println("  --udp <n>          Porto UDP multicast (omissao: 6060)");
-        System.out.println("  --antisniping <s>  Janela de anti-sniping em segundos (omissao: 30)");
-        System.out.println("  --historico <fich> Caminho do ficheiro de historico (omissao: historico.log)");
-        System.out.println("  --rmi-host <host>  Hostname RMI (omissao: localhost)");
+        System.out.println("  --porto <numero>        Porto TCP do servidor (omissao: 5050)");
+        System.out.println("  --rmi <numero>          Porto do registo Java RMI (omissao: 5051)");
+        System.out.println("  --grupo <endereco_ip>   Endereco do grupo UDP multicast (omissao: 239.255.0.1)");
+        System.out.println("  --udp <numero>          Porto UDP multicast (omissao: 6060)");
+        System.out.println("  --antisniping <segundos> Janela de prolongamento anti-sniping em segundos (omissao: 30)");
+        System.out.println(
+                "  --historico <ficheiro>  Caminho do ficheiro de historico persistente (omissao: historico.log)");
+        System.out
+                .println("  --rmi-host <hostname>   Endereco de rede anunciado pelo servico RMI (omissao: localhost)");
     }
 }
-
